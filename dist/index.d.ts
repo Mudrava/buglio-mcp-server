@@ -9,14 +9,14 @@
  *   BUGLIO_API_URL   – Base URL of the Buglio instance (default: http://localhost:3000)
  *   BUGLIO_API_TOKEN – Personal API Token for authentication (required)
  *
- * One-time setup (from Buglio repo root):
- *   cd packages/mcp-server && npm run build && npm link
+ * Install: npx -y @mudravaorg/mcp-server
  *
  * Usage with VS Code (.vscode/mcp.json):
  *   {
  *     "servers": {
  *       "buglio": {
- *         "command": "buglio-mcp",
+ *         "command": "npx",
+ *         "args": ["-y", "@mudravaorg/mcp-server"],
  *         "env": {
  *           "BUGLIO_API_URL": "https://buglio.mudrava.com",
  *           "BUGLIO_API_TOKEN": "pf_your_token_here"
@@ -29,7 +29,8 @@
  *   {
  *     "mcpServers": {
  *       "buglio": {
- *         "command": "buglio-mcp",
+ *         "command": "npx",
+ *         "args": ["-y", "@mudravaorg/mcp-server"],
  *         "env": {
  *           "BUGLIO_API_URL": "https://buglio.mudrava.com",
  *           "BUGLIO_API_TOKEN": "pf_your_token_here"
