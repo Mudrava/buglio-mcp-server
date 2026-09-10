@@ -55,7 +55,7 @@ const client = new BuglioClient(API_URL, API_TOKEN);
 // Create MCP server
 const server = new McpServer({
     name: "buglio",
-    version: "1.0.0",
+    version: "1.1.0",
 });
 // Register all tools
 registerTools(server, client);

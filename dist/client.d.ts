@@ -32,6 +32,7 @@ export declare class BuglioClient {
      * Searches tasks and returns the one with an exact taskNumber match.
      */
     resolveTaskByNumber(teamId: string, projectId: string, taskNumber: number): Promise<Task>;
+    getTaskByNumber(teamId: string, projectId: string, taskNumber: number): Promise<Task>;
     createTask(teamId: string, projectId: string, data: CreateTaskInput): Promise<Task>;
     updateTask(teamId: string, projectId: string, taskId: string, data: TaskUpdate): Promise<Task>;
     searchTasks(teamId: string, projectId: string, filters: SearchFilters): Promise<Task[]>;

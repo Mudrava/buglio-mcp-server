@@ -61,7 +61,8 @@ function createMockClient(): BuglioClient {
         commitFiles: vi.fn().mockResolvedValue({ success: true, sha: "abc123", url: "https://url" }),
         reportAiResult: vi.fn().mockResolvedValue({ success: true }),
         resolveTaskByNumber: vi.fn().mockResolvedValue({ id: "task1", taskNumber: 42, title: "Fix bug" }),
-    } as unknown as BuglioClient;
+        getTaskByNumber: vi.fn().mockResolvedValue({ id: "task1", taskNumber: 42, title: "Fix bug" }),
+     } as unknown as BuglioClient;
 }
 
 // ─── Capture registered tools ─────────────────────────────────────

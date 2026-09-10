@@ -133,12 +133,26 @@ export class BuglioClient {
      * Searches tasks and returns the one with an exact taskNumber match.
      */
     async resolveTaskByNumber(teamId: string, projectId: string, taskNumber: number): Promise<Task> {
-        const tasks = await this.searchTasks(teamId, projectId, { q: String(taskNumber), limit: 20 });
-        const match = tasks.find((t) => t.taskNumber === taskNumber);
-        if (!match) {
-            throw new Error(`Task #${taskNumber} not found. Check that the task number is correct.`);
+        // Exact per-project (projectId, taskNumber) lookup — reliable regardless of
+        // how many tasks fuzzy-match the number's digits. Falls back to a fuzzy
+        // search only if the dedicated route is unavailable.
+        try {
+            return await this.getTaskByNumber(teamId, projectId, taskNumber);
+        } catch (err) {
+            if (err instanceof Error && err.message.startsWith("Not found")) throw err;
+            const tasks = await this.searchTasks(teamId, projectId, { q: String(taskNumber), limit: 100 });
+            const match = tasks.find((t) => t.taskNumber === taskNumber);
+            if (!match) {
+                throw new Error(`Task #${taskNumber} not found. Check that the task number is correct.`);
+            }
+            return match;
         }
-        return match;
+    }
+
+    async getTaskByNumber(teamId: string, projectId: string, taskNumber: number): Promise<Task> {
+        return this.request<Task>(
+            `/api/teams/${teamId}/projects/${projectId}/tasks/by-number/${taskNumber}`,
+        );
     }
 
     async createTask(teamId: string, projectId: string, data: CreateTaskInput): Promise<Task> {

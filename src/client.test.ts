@@ -227,25 +227,40 @@ describe("searchTasks", () => {
 // ─── resolveTaskByNumber ─────────────────────────────────────────
 
 describe("resolveTaskByNumber", () => {
-    it("finds task by exact taskNumber match", async () => {
-        const tasks = [
-            { id: "task1", taskNumber: 42, title: "Fix login" },
-            { id: "task2", taskNumber: 43, title: "Fix logout" },
-        ];
-        mockFetch.mockResolvedValueOnce(mockResponse({ tasks }));
+    it("prefers the exact /by-number/ route", async () => {
+        const task = { id: "task1", taskNumber: 43, title: "Fix logout" };
+        mockFetch.mockResolvedValueOnce(mockResponse(task));
 
         const result = await client.resolveTaskByNumber("t1", "p1", 43);
 
-        expect(result).toEqual(tasks[1]);
+        expect(result).toEqual(task);
         const url: string = mockFetch.mock.calls[0][0];
-        expect(url).toContain("q=43");
+        expect(url).toContain("/tasks/by-number/43");
     });
 
-    it("throws if task number not found", async () => {
-        mockFetch.mockResolvedValueOnce(mockResponse({ tasks: [] }));
+    it("throws if task number not found (404 from by-number route)", async () => {
+        mockFetch.mockResolvedValueOnce(mockResponse({ error: "Task #999 not found" }, 404));
 
         await expect(client.resolveTaskByNumber("t1", "p1", 999)).rejects.toThrow("Task #999 not found");
+        const url: string = mockFetch.mock.calls[0][0];
+        expect(url).toContain("/tasks/by-number/999");
     });
+
+    it("falls back to fuzzy search when the by-number route is unavailable", async () => {
+        const fuzzy = { id: "taskA", taskNumber: 42, title: "login 42" };
+        const wanted = { id: "task1", taskNumber: 43, title: "Fix logout" };
+         // 1) by-number route fails with a non-retried 403 (not "Not found" → fallback)
+        mockFetch.mockResolvedValueOnce(mockResponse({ error: "denied" }, 403));
+          // 2) search fallback returns a list containing the match
+        mockFetch.mockResolvedValueOnce(mockResponse({ tasks: [fuzzy, wanted] }));
+
+        const result = await client.resolveTaskByNumber("t1", "p1", 43);
+
+        expect(result).toEqual(wanted);
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+        expect(mockFetch.mock.calls[1][0]).toContain("/tasks/search?");
+        expect(mockFetch.mock.calls[1][0]).toContain("q=43");
+     });
 });
 
 // ─── Comments ────────────────────────────────────────────────────

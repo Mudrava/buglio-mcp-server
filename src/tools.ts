@@ -28,6 +28,29 @@ function errorMsg(err: unknown): { content: { type: "text"; text: string }[]; is
     return { content: [{ type: "text" as const, text: `Error: ${(err as Error).message}` }], isError: true };
 }
 
+/**
+  * Run `fn` over items with bounded concurrency (default 5). Prevents a large
+  * batch from firing hundreds of parallel requests at the API (429 storms).
+  */
+async function pMap<T, R>(
+     items: T[],
+     fn: (item: T, index: number) => Promise<R>,
+     concurrency = 5,
+): Promise<R[]> {
+    const results = new Array<R>(items.length);
+     let cursor = 0;
+     const workers = new Array(Math.min(concurrency, items.length))
+        .fill(0)
+        .map(async () => {
+             while (cursor < items.length) {
+                 const i = cursor++;
+                 results[i] = await fn(items[i]!, i);
+              }
+         });
+    await Promise.all(workers);
+    return results;
+}
+
 // Reusable schema fragments
 const optTeamId = z.string().optional().describe("Team ID (auto from session if omitted)");
 const optProjectId = z.string().optional().describe("Project ID (auto from session if omitted)");
@@ -305,8 +328,8 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
             assigneeId: z.string().optional().describe("Filter by assignee"),
             columnId: z.string().optional().describe("Filter by column ID"),
             tag: z.string().optional().describe("Comma-separated tag names"),
-            limit: z.number().optional().describe("Max results (default 50, max 200)"),
-        },
+            limit: z.number().max(200).optional().describe("Max results (default 50, max 200)"),
+           },
         async ({ teamId, projectId, ...filters }) => {
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
@@ -470,8 +493,8 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
                 z.object({
                     path: z.string().describe("File path in repo"),
                     content: z.string().describe("Full file content"),
-                }),
-            ).describe("Files to create or update"),
+                 }),
+             ).max(50).describe("Files to create or update (max 50)"),
         },
         async ({ teamId, projectId, branch, message, files }) => {
             const tid = resolveTeam(teamId);
@@ -580,22 +603,20 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         {
             teamId: optTeamId,
             projectId: optProjectId,
-            taskNumbers: z.array(z.number()).describe("Array of task numbers, e.g. [108, 109, 110]"),
+            taskNumbers: z.array(z.number()).max(50).describe("Array of task numbers, e.g. [108, 109, 110] (max 50)"),
         },
         async ({ teamId, projectId, taskNumbers }) => {
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
-            const results = await Promise.all(
-                taskNumbers.map(async (num) => {
-                    try {
-                        const task = await client.resolveTaskByNumber(tid, pid, num);
-                        const full = await client.getTask(tid, pid, task.id);
-                        return full;
-                    } catch (err) {
-                        return { taskNumber: num, error: (err as Error).message };
-                    }
-                }),
-            );
+            const results = await pMap(taskNumbers, async (num) => {
+                try {
+                    const task = await client.resolveTaskByNumber(tid, pid, num);
+                    const full = await client.getTask(tid, pid, task.id);
+                    return full;
+                } catch (err) {
+                    return { taskNumber: num, error: (err as Error).message };
+                }
+            });
             return text(results);
         },
     );
@@ -607,25 +628,23 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         {
             teamId: optTeamId,
             projectId: optProjectId,
-            taskNumbers: z.array(z.number()).describe("Array of task numbers to start, e.g. [108, 109, 110]"),
-        },
+            taskNumbers: z.array(z.number()).max(50).describe("Array of task numbers to start, e.g. [108, 109, 110] (max 50)"),
+         },
         async ({ teamId, projectId, taskNumbers }) => {
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
-            const results = await Promise.all(
-                taskNumbers.map(async (num) => {
-                    try {
-                        const task = await client.resolveTaskByNumber(tid, pid, num);
-                        const result = await client.startTask(tid, pid, task.id);
-                        return { taskNumber: num, taskId: result.task.id, success: true };
-                    } catch (err) {
-                        return { taskNumber: num, success: false, error: (err as Error).message };
-                    }
-                }),
-            );
+            const results = await pMap(taskNumbers, async (num) => {
+                try {
+                    const task = await client.resolveTaskByNumber(tid, pid, num);
+                    const result = await client.startTask(tid, pid, task.id);
+                    return { taskNumber: num, taskId: result.task.id, success: true };
+                 } catch (err) {
+                    return { taskNumber: num, success: false, error: (err as Error).message };
+                 }
+             });
             return text(results);
-        },
-    );
+         },
+     );
 
     // ─── batch_complete_tasks ────────────────────────────────
     server.tool(
@@ -640,28 +659,26 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
                 message: z.string().optional().describe("Summary of work done"),
                 prUrl: z.string().optional().describe("Pull request URL"),
                 commitHash: z.string().optional().describe("Git commit SHA"),
-            })).describe("Array of tasks to complete"),
-        },
+             })).max(50).describe("Array of tasks to complete (max 50)"),
+          },
         async ({ teamId, projectId, tasks: taskList }) => {
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
-            const results = await Promise.all(
-                taskList.map(async ({ taskNumber, status, message, prUrl, commitHash }) => {
-                    try {
-                        const task = await client.resolveTaskByNumber(tid, pid, taskNumber);
-                        const comment = [message, commitHash ? `Commit: ${commitHash}` : ""].filter(Boolean).join("\n") || undefined;
-                        const result = await client.reportAiResult(tid, pid, task.id, {
-                            aiStatus: status,
-                            comment,
-                            prUrl,
-                        });
-                        return { taskNumber, success: result.success };
-                    } catch (err) {
-                        return { taskNumber, success: false, error: (err as Error).message };
-                    }
-                }),
-            );
+            const results = await pMap(taskList, async ({ taskNumber, status, message, prUrl, commitHash }) => {
+                try {
+                    const task = await client.resolveTaskByNumber(tid, pid, taskNumber);
+                    const comment = [message, commitHash ? `Commit: ${commitHash}` : ""].filter(Boolean).join("\n") || undefined;
+                    const result = await client.reportAiResult(tid, pid, task.id, {
+                        aiStatus: status,
+                        comment,
+                        prUrl,
+                    });
+                    return { taskNumber, success: result.success };
+                  } catch (err) {
+                    return { taskNumber, success: false, error: (err as Error).message };
+                  }
+              });
             return text(results);
-        },
-    );
+          },
+      );
 }
