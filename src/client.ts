@@ -57,8 +57,13 @@ export class BuglioClient {
 
                 clearTimeout(timer);
 
-                // Retry on 429 (rate-limit) or 5xx (server error)
-                if ((res.status === 429 || res.status >= 500) && attempt < this.maxRetries) {
+                // Retry on 429 (rate-limit) or 5xx (server error). Only for
+                // idempotent methods: retrying a POST that already committed
+                // server-side (response lost in transit) would duplicate the
+                // resource (M-01 review).
+                const method = (options.method ?? "GET").toUpperCase();
+                const idempotent = method === "GET" || method === "HEAD" || method === "OPTIONS";
+                if ((res.status === 429 || res.status >= 500) && attempt < this.maxRetries && idempotent) {
                     const delay = this.retryBaseMs * Math.pow(2, attempt);
                     await new Promise((r) => setTimeout(r, delay));
                     continue;
@@ -78,7 +83,7 @@ export class BuglioClient {
                         continue;
                     }
                 } else if (err instanceof TypeError && attempt < this.maxRetries) {
-                    // Network error — retry
+                    // Network error - retry
                     lastError = err as Error;
                     await new Promise((r) => setTimeout(r, this.retryBaseMs * Math.pow(2, attempt)));
                     continue;
@@ -93,6 +98,20 @@ export class BuglioClient {
 
     // ─── Teams ───────────────────────────────────────────────
 
+    /** Instance flags (super-admin controlled), cached for 5 minutes. */
+    async getFlags(): Promise<{ githubIntegrationEnabled: boolean }> {
+        if (flagsCache && Date.now() - flagsCache.at < 300_000) return flagsCache.value;
+        try {
+            const res = await fetch(`${this.baseUrl}/api/settings/flags`);
+            if (!res.ok) throw new Error(`flags ${res.status}`);
+            const value = (await res.json()) as { githubIntegrationEnabled: boolean };
+            flagsCache = { value, at: Date.now() };
+            return value;
+        } catch {
+            return flagsCache?.value ?? { githubIntegrationEnabled: true };
+        }
+    }
+
     async listTeams(): Promise<Team[]> {
         return this.request<Team[]>("/api/teams");
     }
@@ -100,14 +119,14 @@ export class BuglioClient {
     // ─── Members ─────────────────────────────────────────────
 
     async listMembers(teamId: string): Promise<TeamMember[]> {
-        const data = await this.request<{ user: TeamMember }[]>(`/api/teams/${teamId}/members`);
+        const data = await this.request<{ user: TeamMember }[]>(`/api/teams/${encodeURIComponent(teamId)}/members`);
         return data.map((m) => m.user);
     }
 
     // ─── Projects ────────────────────────────────────────────
 
     async listProjects(teamId: string): Promise<Project[]> {
-        return this.request<Project[]>(`/api/teams/${teamId}/projects`);
+        return this.request<Project[]>(`/api/teams/${encodeURIComponent(teamId)}/projects`);
     }
 
     async getProject(teamId: string, projectId: string): Promise<Project> {
@@ -120,12 +139,12 @@ export class BuglioClient {
     // ─── Tasks ───────────────────────────────────────────────
 
     async listTasks(teamId: string, projectId: string): Promise<Task[]> {
-        const data = await this.request<{ tasks: Task[] }>(`/api/teams/${teamId}/projects/${projectId}/tasks`);
+        const data = await this.request<{ tasks: Task[] }>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks`);
         return data.tasks;
     }
 
     async getTask(teamId: string, projectId: string, taskId: string): Promise<Task> {
-        return this.request<Task>(`/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}`);
+        return this.request<Task>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`);
     }
 
     /**
@@ -133,7 +152,7 @@ export class BuglioClient {
      * Searches tasks and returns the one with an exact taskNumber match.
      */
     async resolveTaskByNumber(teamId: string, projectId: string, taskNumber: number): Promise<Task> {
-        // Exact per-project (projectId, taskNumber) lookup — reliable regardless of
+        // Exact per-project (projectId, taskNumber) lookup - reliable regardless of
         // how many tasks fuzzy-match the number's digits. Falls back to a fuzzy
         // search only if the dedicated route is unavailable.
         try {
@@ -151,19 +170,19 @@ export class BuglioClient {
 
     async getTaskByNumber(teamId: string, projectId: string, taskNumber: number): Promise<Task> {
         return this.request<Task>(
-            `/api/teams/${teamId}/projects/${projectId}/tasks/by-number/${taskNumber}`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/by-number/${taskNumber}`,
         );
     }
 
     async createTask(teamId: string, projectId: string, data: CreateTaskInput): Promise<Task> {
-        return this.request<Task>(`/api/teams/${teamId}/projects/${projectId}/tasks`, {
+        return this.request<Task>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks`, {
             method: "POST",
             body: JSON.stringify(data),
         });
     }
 
     async updateTask(teamId: string, projectId: string, taskId: string, data: TaskUpdate): Promise<Task> {
-        return this.request<Task>(`/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}`, {
+        return this.request<Task>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}`, {
             method: "PATCH",
             body: JSON.stringify(data),
         });
@@ -180,20 +199,20 @@ export class BuglioClient {
         if (filters.tag) params.set("tag", filters.tag);
         if (filters.limit) params.set("limit", String(filters.limit));
         const data = await this.request<{ tasks: Task[] }>(
-            `/api/teams/${teamId}/projects/${projectId}/tasks/search?${params.toString()}`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/search?${params.toString()}`,
         );
         return data.tasks;
     }
 
     async moveTask(teamId: string, projectId: string, taskId: string, columnId: string, position = 0): Promise<{ success: boolean }> {
-        return this.request<{ success: boolean }>(`/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}/move`, {
+        return this.request<{ success: boolean }>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/move`, {
             method: "POST",
             body: JSON.stringify({ columnId, position }),
         });
     }
 
     async startTask(teamId: string, projectId: string, taskId: string): Promise<StartTaskResult> {
-        return this.request<StartTaskResult>(`/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}/start`, {
+        return this.request<StartTaskResult>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/start`, {
             method: "POST",
             body: JSON.stringify({}),
         });
@@ -202,20 +221,20 @@ export class BuglioClient {
     // ─── Comments ────────────────────────────────────────────
 
     async addComment(teamId: string, projectId: string, taskId: string, content: string): Promise<Comment> {
-        return this.request<Comment>(`/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}/comments`, {
+        return this.request<Comment>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/comments`, {
             method: "POST",
             body: JSON.stringify({ content }),
         });
     }
 
     async listComments(teamId: string, projectId: string, taskId: string): Promise<Comment[]> {
-        return this.request<Comment[]>(`/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}/comments`);
+        return this.request<Comment[]>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/comments`);
     }
 
     // ─── Columns / Board ─────────────────────────────────────
 
     async listColumns(teamId: string, projectId: string): Promise<Column[]> {
-        return this.request<Column[]>(`/api/teams/${teamId}/projects/${projectId}/columns`);
+        return this.request<Column[]>(`/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/columns`);
     }
 
     // ─── GitHub Context ──────────────────────────────────────
@@ -223,7 +242,7 @@ export class BuglioClient {
     async getGitHubConnection(teamId: string, projectId: string): Promise<GitHubConnection | null> {
         try {
             const data = await this.request<{ configured: boolean; connection: GitHubConnection | null }>(
-                `/api/teams/${teamId}/projects/${projectId}/github`,
+                `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/github`,
             );
             return data.connection;
         } catch {
@@ -236,7 +255,7 @@ export class BuglioClient {
         if (path) params.set("path", path);
         if (ref) params.set("ref", ref);
         return this.request<RepoTreeResult>(
-            `/api/teams/${teamId}/projects/${projectId}/github/tree?${params.toString()}`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/github/tree?${params.toString()}`,
         );
     }
 
@@ -244,7 +263,7 @@ export class BuglioClient {
         const params = new URLSearchParams({ path, mode: "file" });
         if (ref) params.set("ref", ref);
         return this.request<FileContentResult>(
-            `/api/teams/${teamId}/projects/${projectId}/github/tree?${params.toString()}`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/github/tree?${params.toString()}`,
         );
     }
 
@@ -254,7 +273,7 @@ export class BuglioClient {
         data: { branchName: string; baseBranch?: string; title: string; body?: string },
     ): Promise<{ branch: string; pullRequest: { url: string; number: number } }> {
         return this.request(
-            `/api/teams/${teamId}/projects/${projectId}/github/pr`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/github/pr`,
             { method: "POST", body: JSON.stringify(data) },
         );
     }
@@ -265,7 +284,7 @@ export class BuglioClient {
         data: { branch: string; message: string; files: { path: string; content: string }[] },
     ): Promise<{ success: boolean; sha: string; url: string }> {
         return this.request(
-            `/api/teams/${teamId}/projects/${projectId}/github/commit`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/github/commit`,
             { method: "POST", body: JSON.stringify(data) },
         );
     }
@@ -279,7 +298,7 @@ export class BuglioClient {
         data: AiCallbackData,
     ): Promise<{ success: boolean }> {
         return this.request<{ success: boolean }>(
-            `/api/teams/${teamId}/projects/${projectId}/tasks/${taskId}/ai-callback`,
+            `/api/teams/${encodeURIComponent(teamId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}/ai-callback`,
             {
                 method: "POST",
                 body: JSON.stringify(data),
@@ -295,10 +314,10 @@ function friendlyError(status: number, body: string, path: string): string {
     switch (status) {
         case 401: return `Authentication failed (401). Check your BUGLIO_API_TOKEN.${detail}`;
         case 403: return `Access denied (403). Your token may lack the required scope.${detail}`;
-        case 404: return `Not found (404) — ${path}. Check that the ID is correct.${detail}`;
+        case 404: return `Not found (404) - ${path}. Check that the ID is correct.${detail}`;
         case 422: return `Validation error (422)${detail}`;
         case 429: return `Rate limited (429). Try again later.${detail}`;
-        default:  return `API error ${status} — ${path}${detail}`;
+        default:  return `API error ${status} - ${path}${detail}`;
     }
 }
 
@@ -351,9 +370,10 @@ export interface Task {
     assignee?: { id: string; name: string | null; email: string } | null;
     column?: { id: string; name: string; color: string };
     comments?: Comment[];
+    _count?: { comments?: number };
 }
 
-/** Compact task summary for list views — saves ~90% tokens vs full Task */
+/** Compact task summary for list views - saves ~90% tokens vs full Task */
 export interface TaskSummary {
     id: string;
     taskNumber: number | null;
@@ -365,6 +385,8 @@ export interface TaskSummary {
     column: string | null;
     tags: string[];
     assignee: string | null;
+    commentsCount: number;
+    siteBuild: string | null;
 }
 
 export function compactTask(t: Task): TaskSummary {
@@ -379,8 +401,15 @@ export function compactTask(t: Task): TaskSummary {
         column: t.column?.name ?? null,
         tags: t.tags?.map((tt) => tt.tag.name) ?? [],
         assignee: t.assignee?.name ?? t.assignee?.email ?? null,
+        // List views ship _count so agents can detect new owner comments
+        // without a second get_task call (owner feedback 2026-12-17).
+        commentsCount: t._count?.comments ?? t.comments?.length ?? 0,
+        siteBuild:
+            typeof t.metadata?.siteBuild === "string" ? t.metadata.siteBuild : null,
     };
 }
+
+let flagsCache: { value: { githubIntegrationEnabled: boolean }; at: number } | null = null;
 
 export interface CreateTaskInput {
     title: string;

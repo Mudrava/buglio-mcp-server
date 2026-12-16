@@ -496,6 +496,8 @@ describe("compactTask", () => {
             column: "In Progress",
             tags: ["frontend"],
             assignee: "Alice",
+            commentsCount: 0,
+            siteBuild: null,
         });
     });
 

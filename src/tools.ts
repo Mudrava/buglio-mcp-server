@@ -14,7 +14,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { BuglioClient, compactTask } from "./client.js";
 import type { Task } from "./client.js";
 
-// в”Ђв”Ђв”Ђ Helpers в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+// ─── Helpers ─────────────────────────────────────────────────
 
 function text(data: unknown): { content: { type: "text"; text: string }[] } {
     return { content: [{ type: "text" as const, text: JSON.stringify(data) }] };
@@ -57,25 +57,25 @@ const optProjectId = z.string().optional().describe("Project ID (auto from sessi
 const optTaskId = z.string().optional().describe("Task ID (provide this OR taskNumber)");
 const optTaskNumber = z.number().optional().describe("Human-readable task number, e.g. 43");
 
-// в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+// ═════════════════════════════════════════════════════════════
 // TOOL REGISTRATION
-// в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
+// ═════════════════════════════════════════════════════════════
 
 export function registerTools(server: McpServer, client: BuglioClient): void {
 
-    // в”Ђв”Ђв”Ђ Session State (scoped per registerTools call) в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── Session State (scoped per registerTools call) ───────
     let sessionTeamId: string | null = null;
     let sessionProjectId: string | null = null;
 
     function resolveTeam(teamId?: string): string {
         const id = teamId || sessionTeamId;
-        if (!id) throw new Error("teamId required вЂ” call init_session or set_context first, or pass teamId.");
+        if (!id) throw new Error("teamId required - call init_session or set_context first, or pass teamId.");
         return id;
     }
 
     function resolveProject(projectId?: string): string {
         const id = projectId || sessionProjectId;
-        if (!id) throw new Error("projectId required вЂ” call init_session or set_context first, or pass projectId.");
+        if (!id) throw new Error("projectId required - call init_session or set_context first, or pass projectId.");
         return id;
     }
 
@@ -93,7 +93,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         throw new Error("Provide either taskId or taskNumber.");
     }
 
-    // в”Ђв”Ђв”Ђ init_session в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── init_session ────────────────────────────────────────
     server.tool(
         "init_session",
         "Initialize the MCP session. Call this FIRST before any other tool. Auto-discovers your team/project from the API token and returns the AI task queue. If you have exactly one team and one project, they are auto-selected for all subsequent calls (no need to pass teamId/projectId). If you have multiple teams or projects, call set_context afterward to select which one to work with.",
@@ -129,16 +129,16 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
                 hint: sessionProjectId
                     ? `Session ready. ${queue.length} task(s) in AI queue. Use start_task to begin.`
                     : teams.length > 1
-                      ? "Multiple teams found вЂ” call set_context with your teamId and projectId."
-                      : "Multiple projects found вЂ” call set_context with your projectId.",
+                      ? "Multiple teams found - call set_context with your teamId and projectId."
+                      : "Multiple projects found - call set_context with your projectId.",
             });
         },
     );
 
-    // в”Ђв”Ђв”Ђ set_context в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── set_context ─────────────────────────────────────────
     server.tool(
         "set_context",
-        "Set or change the active team and/or project for this session. Use this after init_session when you have multiple teams/projects. Once set, all subsequent tool calls will use these IDs automatically — no need to pass teamId/projectId every time.",
+        "Set or change the active team and/or project for this session. Use this after init_session when you have multiple teams/projects. Once set, all subsequent tool calls will use these IDs automatically - no need to pass teamId/projectId every time.",
         {
             teamId: z.string().optional().describe("Team ID to set as active"),
             projectId: z.string().optional().describe("Project ID to set as active"),
@@ -154,7 +154,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_teams в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── list_teams ──────────────────────────────────────────
     server.tool(
         "list_teams",
         "List all teams the authenticated user belongs to.",
@@ -165,7 +165,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_projects в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── list_projects ───────────────────────────────────────
     server.tool(
         "list_projects",
         "List all projects in a team.",
@@ -177,7 +177,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ get_project в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── get_project ─────────────────────────────────────────
     server.tool(
         "get_project",
         "Get details of a specific project including its GitHub connection.",
@@ -193,7 +193,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_team_members в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── list_team_members ───────────────────────────────────
     server.tool(
         "list_team_members",
         "List all members of a team.",
@@ -205,7 +205,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_tasks в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── list_tasks ──────────────────────────────────────────
     server.tool(
         "list_tasks",
         "List all tasks in a project (compact summaries). Use get_task for full details of a specific task.",
@@ -218,7 +218,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ get_task в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── get_task ────────────────────────────────────────────
     server.tool(
         "get_task",
         "Get full details of a task: description, metadata, screenshot, page URL, CSS selector, browser info, console/network errors, comments, AI status. Accepts taskId OR taskNumber.",
@@ -237,7 +237,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ create_task в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── create_task ─────────────────────────────────────────
     server.tool(
         "create_task",
         "Create a new task. Requires title and columnId. IMPORTANT: title and description MUST be in English.",
@@ -264,10 +264,10 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ update_task в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── update_task ─────────────────────────────────────────
     server.tool(
         "update_task",
-        "Update task properties. Do NOT use this to move columns вЂ” use start_task/complete_ai_task instead. Accepts taskId OR taskNumber. IMPORTANT: title/description in English.",
+        "Update task properties. Do NOT use this to move columns - use start_task/complete_ai_task instead. Accepts taskId OR taskNumber. IMPORTANT: title/description in English.",
         {
             teamId: optTeamId,
             projectId: optProjectId,
@@ -293,10 +293,10 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ move_task в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── move_task ───────────────────────────────────────────
     server.tool(
         "move_task",
-        "Move a task to a different kanban column. Only use when explicitly asked вЂ” start_task and complete_ai_task handle column moves automatically.",
+        "Move a task to a different kanban column. Only use when explicitly asked - start_task and complete_ai_task handle column moves automatically.",
         {
             teamId: optTeamId,
             projectId: optProjectId,
@@ -314,7 +314,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ search_tasks в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── search_tasks ────────────────────────────────────────
     server.tool(
         "search_tasks",
         "Search tasks with filters. Returns compact summaries. Use get_task for full details.",
@@ -340,7 +340,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ add_comment в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── add_comment ─────────────────────────────────────────
     server.tool(
         "add_comment",
         "Add a comment to a task. Call AFTER making changes and BEFORE complete_ai_task. IMPORTANT: content in English.",
@@ -360,7 +360,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_comments в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── list_comments ───────────────────────────────────────
     server.tool(
         "list_comments",
         "List all comments on a task.",
@@ -381,7 +381,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_columns в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── list_columns ────────────────────────────────────────
     server.tool(
         "list_columns",
         "List all kanban columns in a project.",
@@ -394,12 +394,15 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ get_github_context в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── get_github_context ──────────────────────────────────
     server.tool(
         "get_github_context",
         "Get the GitHub repository connection for a project. Returns null if no repo is connected.",
         { teamId: optTeamId, projectId: optProjectId },
         async ({ teamId, projectId }) => {
+            if (!(await client.getFlags()).githubIntegrationEnabled) {
+                return errorMsg(new Error("GitHub integration is disabled by the instance administrator."));
+            }
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
             const conn = await client.getGitHubConnection(tid, pid);
@@ -407,7 +410,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ get_repo_tree в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── get_repo_tree ───────────────────────────────────────
     server.tool(
         "get_repo_tree",
         "Browse the file tree of the connected GitHub repository.",
@@ -418,6 +421,9 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
             ref: z.string().optional().describe("Branch, tag, or commit SHA"),
         },
         async ({ teamId, projectId, path, ref }) => {
+            if (!(await client.getFlags()).githubIntegrationEnabled) {
+                return errorMsg(new Error("GitHub integration is disabled by the instance administrator."));
+            }
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
             try {
@@ -429,7 +435,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ get_file_content в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── get_file_content ────────────────────────────────────
     server.tool(
         "get_file_content",
         "Read a file from the connected GitHub repository.",
@@ -440,6 +446,9 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
             ref: z.string().optional().describe("Branch, tag, or commit SHA"),
         },
         async ({ teamId, projectId, path, ref }) => {
+            if (!(await client.getFlags()).githubIntegrationEnabled) {
+                return errorMsg(new Error("GitHub integration is disabled by the instance administrator."));
+            }
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
             try {
@@ -451,7 +460,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ create_pull_request в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── create_pull_request ─────────────────────────────────
     server.tool(
         "create_pull_request",
         "Create a branch and pull request. Call BEFORE commit_files. IMPORTANT: all text in English.",
@@ -464,6 +473,9 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
             baseBranch: z.string().optional().describe("Base branch (default: repo default)"),
         },
         async ({ teamId, projectId, branchName, title, body, baseBranch }) => {
+            if (!(await client.getFlags()).githubIntegrationEnabled) {
+                return errorMsg(new Error("GitHub integration is disabled by the instance administrator."));
+            }
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
             try {
@@ -480,7 +492,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ commit_files в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── commit_files ────────────────────────────────────────
     server.tool(
         "commit_files",
         "Commit files to a branch. Call AFTER create_pull_request. Max 50 files. IMPORTANT: commit message in English.",
@@ -497,6 +509,9 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
              ).max(50).describe("Files to create or update (max 50)"),
         },
         async ({ teamId, projectId, branch, message, files }) => {
+            if (!(await client.getFlags()).githubIntegrationEnabled) {
+                return errorMsg(new Error("GitHub integration is disabled by the instance administrator."));
+            }
             const tid = resolveTeam(teamId);
             const pid = resolveProject(projectId);
             try {
@@ -508,7 +523,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ start_task в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── start_task ──────────────────────────────────────────
     server.tool(
         "start_task",
         "Start working on an AI task. Moves task to In Progress, sets AI status to PROCESSING, returns full context (task, comments, GitHub info, columns). Accepts taskId OR taskNumber. Call this FIRST for every AI task.",
@@ -527,8 +542,8 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
 
                 const hasGitHub = !!result.github;
                 const workflow = hasGitHub
-                    ? "Workflow: analyze task в†’ explore repo (get_repo_tree/get_file_content) в†’ create_pull_request в†’ commit_files в†’ add_comment в†’ complete_ai_task. All text in English."
-                    : "Workflow: analyze task в†’ make local changes в†’ add_comment в†’ complete_ai_task. All text in English.";
+                    ? "Workflow: analyze task → explore repo (get_repo_tree/get_file_content) → create_pull_request → commit_files → add_comment → complete_ai_task. All text in English."
+                    : "Workflow: analyze task → make local changes → add_comment → complete_ai_task. All text in English.";
 
                 return text({
                     task: result.task,
@@ -544,7 +559,7 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ complete_ai_task в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── complete_ai_task ────────────────────────────────────
     server.tool(
         "complete_ai_task",
         "Report the result of AI work. Auto-moves task to Review column. Call AFTER add_comment. IMPORTANT: message in English. Status defaults to COMPLETED if omitted.",
@@ -572,7 +587,38 @@ export function registerTools(server: McpServer, client: BuglioClient): void {
         },
     );
 
-    // в”Ђв”Ђв”Ђ list_ai_queue в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+    // ─── close_task ──────────────────────────────────────────
+    server.tool(
+        "close_task",
+        "Composite finish for manual work: posts the closing comment, moves the task to the given column (optional), and completes the AI run when the task is queued or processing. Accepts taskId OR taskNumber. content in English.",
+        {
+            teamId: optTeamId,
+            projectId: optProjectId,
+            taskId: optTaskId,
+            taskNumber: optTaskNumber,
+            content: z.string().describe("Closing comment: what changed, how to verify, commit hash"),
+            columnId: z.string().optional().describe("Column to move the task to (e.g. the Review column id)"),
+        },
+        async ({ teamId, projectId, taskId, taskNumber, content, columnId }) => {
+            const tid = resolveTeam(teamId);
+            const pid = resolveProject(projectId);
+            const id = await resolveTaskId(tid, pid, taskId, taskNumber);
+            const task = await client.getTask(tid, pid, id);
+            await client.addComment(tid, pid, id, content);
+            if (columnId) await client.moveTask(tid, pid, id, columnId);
+            if (task.aiStatus === "QUEUED" || task.aiStatus === "PROCESSING") {
+                await client.reportAiResult(tid, pid, id, { aiStatus: "COMPLETED" });
+            }
+            return textMsg(
+                `Task ${task.taskNumber ?? id}: comment posted` +
+                (columnId ? ", column moved" : "") +
+                (task.aiStatus === "QUEUED" || task.aiStatus === "PROCESSING" ? ", AI run completed" : "") +
+                ".",
+            );
+        },
+    );
+
+    // ─── list_ai_queue ───────────────────────────────────────
     server.tool(
         "list_ai_queue",
         "List tasks queued for AI processing (compact summaries). Supports optional priority and tag filters. Use start_task on each to begin work.",

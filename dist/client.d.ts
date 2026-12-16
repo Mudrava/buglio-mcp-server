@@ -21,6 +21,10 @@ export declare class BuglioClient {
     private timeoutMs;
     constructor(baseUrl: string, token: string, options?: ClientOptions);
     private request;
+    /** Instance flags (super-admin controlled), cached for 5 minutes. */
+    getFlags(): Promise<{
+        githubIntegrationEnabled: boolean;
+    }>;
     listTeams(): Promise<Team[]>;
     listMembers(teamId: string): Promise<TeamMember[]>;
     listProjects(teamId: string): Promise<Project[]>;
@@ -132,8 +136,11 @@ export interface Task {
         color: string;
     };
     comments?: Comment[];
+    _count?: {
+        comments?: number;
+    };
 }
-/** Compact task summary for list views — saves ~90% tokens vs full Task */
+/** Compact task summary for list views - saves ~90% tokens vs full Task */
 export interface TaskSummary {
     id: string;
     taskNumber: number | null;
@@ -145,6 +152,8 @@ export interface TaskSummary {
     column: string | null;
     tags: string[];
     assignee: string | null;
+    commentsCount: number;
+    siteBuild: string | null;
 }
 export declare function compactTask(t: Task): TaskSummary;
 export interface CreateTaskInput {

@@ -1,7 +1,7 @@
 /**
  * Tests for MCP tool registration and execution.
  *
- * v1.0 — updated for:
+ * v1.0 - updated for:
  *  - 23 tools (removed get_task_context, added init_session + set_context)
  *  - Session state (init_session auto-sets teamId/projectId)
  *  - Compact responses (list views return summaries)
@@ -52,6 +52,7 @@ function createMockClient(): BuglioClient {
             reviewColumnId: "col-review",
         }),
         addComment: vi.fn().mockResolvedValue({ id: "c1", content: "Done", createdAt: "2026-01-01T00:00:00Z" }),
+        getFlags: vi.fn().mockResolvedValue({ githubIntegrationEnabled: true }),
         listComments: vi.fn().mockResolvedValue([]),
         listColumns: vi.fn().mockResolvedValue([{ id: "col1", name: "Backlog" }]),
         getGitHubConnection: vi.fn().mockResolvedValue({ repoFullName: "org/repo", defaultBranch: "main" }),
@@ -115,6 +116,7 @@ const EXPECTED_TOOLS = [
     "batch_get_tasks",
     "batch_start_tasks",
     "batch_complete_tasks",
+    "close_task",
 ];
 
 describe("tool registration", () => {
@@ -281,7 +283,7 @@ describe("tool execution", () => {
         });
         const parsed = JSON.parse(result.content[0].text);
         expect(parsed.id).toBe("task2");
-        // Returns compact — no description field in summary
+        // Returns compact - no description field in summary
         expect(parsed.description).toBeUndefined();
     });
 
@@ -599,7 +601,7 @@ describe("session context fallback", () => {
     });
 
     it("throws helpful error when session not initialized and no IDs given", async () => {
-        // Fresh tools instance — no session state
+        // Fresh tools instance - no session state
         const freshClient = createMockClient();
         const freshTools = captureTools(freshClient);
         const getTool = (name: string) => freshTools.find((t) => t.name === name)!;
