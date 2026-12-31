@@ -1,6 +1,6 @@
 {
   "name": "@mudravaorg/mcp-server",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Buglio MCP server – exposes kanban tasks, GitHub context, and AI actions to MCP-compatible AI agents (Claude, Cursor, VS Code, Windsurf)",
   "keywords": [
